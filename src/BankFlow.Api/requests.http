@@ -1,0 +1,108 @@
+@baseUrl = http://localhost:8080
+@username = manager
+@password = P@ssword123!
+
+### 1) Login (Manager)
+# @name login
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{username}}",
+  "password": "{{password}}"
+}
+
+###
+@token = {{login.response.body.$.accessToken}}
+
+### 2) Create Customer
+# @name createCustomer
+POST {{baseUrl}}/api/v1/customers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "fullName": "Portfolio Demo Customer",
+  "nationalId": "NID-{{$timestamp}}"
+}
+
+###
+@customerId = {{createCustomer.response.body.$.id}}
+
+### 3) Create Source Account
+# @name createSourceAccount
+POST {{baseUrl}}/api/v1/accounts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "customerId": "{{customerId}}",
+  "currency": "USD",
+  "initialDeposit": 1000
+}
+
+###
+@sourceAccountId = {{createSourceAccount.response.body.$.id}}
+
+### 4) Create Destination Account
+# @name createDestinationAccount
+POST {{baseUrl}}/api/v1/accounts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "customerId": "{{customerId}}",
+  "currency": "USD",
+  "initialDeposit": 100
+}
+
+###
+@destinationAccountId = {{createDestinationAccount.response.body.$.id}}
+
+### 5) Create Transfer (idempotent)
+# @name createTransfer
+POST {{baseUrl}}/api/v1/transfers
+Authorization: Bearer {{token}}
+Idempotency-Key: demo-transfer-001
+Content-Type: application/json
+
+{
+  "sourceAccountId": "{{sourceAccountId}}",
+  "destinationAccountId": "{{destinationAccountId}}",
+  "amount": 125,
+  "currency": "USD",
+  "reference": "portfolio-demo-transfer"
+}
+
+###
+@transferId = {{createTransfer.response.body.$.id}}
+
+### 6) Repeat Same Transfer Request (must replay, not double-charge)
+POST {{baseUrl}}/api/v1/transfers
+Authorization: Bearer {{token}}
+Idempotency-Key: demo-transfer-001
+Content-Type: application/json
+
+{
+  "sourceAccountId": "{{sourceAccountId}}",
+  "destinationAccountId": "{{destinationAccountId}}",
+  "amount": 125,
+  "currency": "USD",
+  "reference": "portfolio-demo-transfer"
+}
+
+### 7) Get Transfer by Id
+GET {{baseUrl}}/api/v1/transfers/{{transferId}}
+Authorization: Bearer {{token}}
+
+### 8) Get Source Account
+GET {{baseUrl}}/api/v1/accounts/{{sourceAccountId}}
+Authorization: Bearer {{token}}
+
+### 9) Get Source Account Transactions (paged)
+GET {{baseUrl}}/api/v1/accounts/{{sourceAccountId}}/transactions?page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### 10) Get Audit Logs (manager allowed)
+GET {{baseUrl}}/api/v1/audit-logs?page=1&pageSize=20
+Authorization: Bearer {{token}}

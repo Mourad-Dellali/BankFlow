@@ -1,0 +1,49 @@
+name: bankflow-ci
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Restore
+        run: dotnet restore BankFlow.sln
+
+      - name: Build
+        run: dotnet build BankFlow.sln --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test BankFlow.sln --configuration Release --no-build --verbosity normal
+
+      - name: Coverage Gate
+        run: >
+          dotnet test tests/BankFlow.IntegrationTests/BankFlow.IntegrationTests.csproj
+          --configuration Release
+          --no-build
+          --verbosity normal
+          /p:CollectCoverage=true
+          /p:CoverletOutputFormat=cobertura
+          /p:CoverletOutput=./TestResults/Coverage/
+          /p:Threshold=5
+          /p:ThresholdType=line
+          /p:ThresholdStat=total
+
+      - name: Upload coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-cobertura
+          path: "**/TestResults/Coverage/*.cobertura.xml"

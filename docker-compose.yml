@@ -1,0 +1,50 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: src/BankFlow.Api/Dockerfile
+    container_name: bankflow-api
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__Provider: Postgres
+      ConnectionStrings__BankFlowDb: Host=db;Port=5432;Database=bankflow;Username=postgres;Password=postgres
+      Redis__Configuration: redis:6379
+      Redis__InstanceName: BankFlow
+      Jwt__Issuer: BankFlow
+      Jwt__Audience: BankFlow.Clients
+      Jwt__SecretKey: CHANGE_THIS_LOCAL_DEV_SECRET_1234567890
+      Jwt__ExpiryMinutes: "30"
+      Observability__Otlp__Endpoint: ""
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  db:
+    image: postgres:16-alpine
+    container_name: bankflow-db
+    environment:
+      POSTGRES_DB: bankflow
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - bankflow-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bankflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: bankflow-redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  bankflow-postgres-data:
